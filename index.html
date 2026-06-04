@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Waste Classifier: Tin vs. Plastic</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            color: #333;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            background-color: #ffffff;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            text-align: center;
+            max-width: 450px;
+            width: 100%;
+        }
+        h1 {
+            color: #2c3e50;
+            margin-bottom: 5px;
+            font-size: 24px;
+        }
+        p.subtitle {
+            color: #7f8c8d;
+            margin-bottom: 25px;
+            font-size: 14px;
+        }
+        .upload-btn-wrapper {
+            position: relative;
+            overflow: hidden;
+            display: inline-block;
+            margin-bottom: 20px;
+        }
+        .btn {
+            border: 2px solid #3498db;
+            color: #3498db;
+            background-color: white;
+            padding: 10px 24px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .btn:hover {
+            background-color: #3498db;
+            color: white;
+        }
+        .upload-btn-wrapper input[type=file] {
+            font-size: 100px;
+            position: absolute;
+            left: 0;
+            top: 0;
+            opacity: 0;
+            cursor: pointer;
+        }
+        #preview {
+            max-width: 100%;
+            max-height: 300px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: none;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        #loading {
+            display: none;
+            color: #e67e22;
+            font-weight: bold;
+            margin-bottom: 15px;
+        }
+        #result-container {
+            margin-top: 15px;
+            padding: 15px;
+            border-radius: 8px;
+            background-color: #f9f9f9;
+            display: none;
+        }
+        .result-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 8px 0;
+        }
+        .label {
+            font-weight: 600;
+            text-transform: capitalize;
+        }
+        .bar-container {
+            width: 60%;
+            background-color: #e0e0e0;
+            border-radius: 10px;
+            overflow: hidden;
+            height: 15px;
+        }
+        .bar {
+            height: 100%;
+            width: 0%;
+            background-color: #2ecc71;
+            transition: width 0.4s ease;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Waste Classifier</h1>
+    <p class="subtitle">Upload an image to identify if it's Tin or Plastic</p>
+
+    <div class="upload-btn-wrapper">
+        <button class="btn">Choose an Image</button>
+        <input type="file" id="imageLoader" accept="image/*" />
+    </div>
+
+    <div>
+        <img id="preview" alt="Image Preview" />
+    </div>
+
+    <div id="loading">Loading model and analyzing...</div>
+
+    <div id="result-container">
+        </div>
+</div>
+
+<script>
+    // Your Teachable Machine model URL
+    const URL = "https://teachablemachine.withgoogle.com/models/Ix3c_dfvi/";
+    
+    let model, maxPredictions;
+    const imageLoader = document.getElementById('imageLoader');
+    const preview = document.getElementById('preview');
+    const loadingText = document.getElementById('loading');
+    const resultContainer = document.getElementById('result-container');
+
+    // Initialize the Teachable Machine model
+    async function initModel() {
+        if (!model) {
+            const modelURL = URL + "model.json";
+            const metadataURL = URL + "metadata.json";
+            model = await tmImage.load(modelURL, metadataURL);
+            maxPredictions = model.getTotalClasses();
+        }
+    }
+
+    // Handle image upload and trigger prediction
+    imageLoader.addEventListener('change', function(e) {
+        const reader = new FileReader();
+        
+        reader.onload = function(event) {
+            preview.src = event.target.result;
+            preview.style.display = 'block';
+            resultContainer.style.display = 'none';
+            loadingText.style.display = 'block';
+
+            // Wait for the image elements to load fully before predicting
+            preview.onload = async function() {
+                await initModel();
+                await predict();
+            }
+        }
+        
+        if (e.target.files[0]) {
+            reader.readAsDataURL(e.target.files[0]);
+        }
+    });
+
+    // Run the image through the model
+    async function predict() {
+        const prediction = await model.predict(preview);
+        loadingText.style.display = 'none';
+        resultContainer.style.display = 'block';
+        resultContainer.innerHTML = ''; // Clear previous results
+
+        // Loop through predictions and build progress bars
+        for (let i = 0; i < maxPredictions; i++) {
+            const className = prediction[i].className;
+            const probability = (prediction[i].probability * 100).toFixed(2);
+
+            const row = document.createElement('div');
+            row.className = 'result-row';
+
+            row.innerHTML = `
+                <span class="label">${className}: ${probability}%</span>
+                <div class="bar-container">
+                    <div class="bar" style="width: ${probability}%"></div>
+                </div>
+            `;
+            resultContainer.appendChild(row);
+        }
+    }
+</script>
+
+</body>
+</html>
